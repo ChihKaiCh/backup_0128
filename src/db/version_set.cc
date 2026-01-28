@@ -1192,6 +1192,16 @@ bool Version::OverlapInLevelGuards(unsigned level,
                                smallest_user_key, largest_user_key);
 }
 
+//KAI 0121 ============================
+int Version::GetCurrentLargestLevel() const {
+  for (int level = config::kNumLevels - 1; level >= 0; --level) {
+    if (!files_[level].empty()) return level;
+  }
+  return 0;
+}
+
+//KAI END =================================
+
 // Store in "*inputs" all files in "level" that overlap [begin,end]
 void Version::GetOverlappingInputs(
     unsigned level,
@@ -1476,6 +1486,72 @@ std::string Version::DebugString() const {
   }
   return r;
 }
+
+// KAI 0121 ==================================================
+std::map<std::string, GuardAnalysisResult>
+VersionSet::GetGuardSSTableTimeDifferences(const std::string& dbname) const {
+  std::map<std::string, GuardAnalysisResult> guard_analysis_results;
+  Env* env = Env::Default();
+
+  for (int level = 0; level < config::kNumLevels; ++level) {
+    for (const auto& guard : current_->guards_[level]) {
+      GuardAnalysisResult result;
+      result.max_time_diff = 0.0;
+      result.avg_time_diff = 0.0;
+      result.total_num_entries = 0;
+      result.max_entry_diff = 0;
+      result.avg_entry_diff = 0.0;
+
+      std::vector<int64_t> timestamps;
+      std::vector<uint64_t> num_entries_list;
+
+      for (const auto& file_meta : guard->file_metas) {
+        std::string fname = TableFileName(dbname, file_meta->number);
+        int64_t mtime;
+        Status s = env->GetFileModificationTime(fname, &mtime);
+        if (s.ok()) {
+          timestamps.push_back(mtime);
+          num_entries_list.push_back(file_meta->num_entries);
+        } else {
+          fprintf(stderr, "Failed to get modification time for file %s: %s\n",
+                  fname.c_str(), s.ToString().c_str());
+        }
+      }
+
+      if (timestamps.size() > 1) {
+        std::sort(timestamps.begin(), timestamps.end());
+        int64_t min_time = timestamps.front();
+        int64_t max_time = timestamps.back();
+        result.max_time_diff = static_cast<double>(max_time - min_time) / 1000000.0; // 轉換為秒
+
+        double sum_time_diff = 0;
+        for (size_t i = 1; i < timestamps.size(); ++i) {
+          sum_time_diff += static_cast<double>(timestamps[i] - timestamps[i-1]) / 1000000.0;
+        }
+        result.avg_time_diff = sum_time_diff / (timestamps.size() - 1);
+      }
+
+      if (num_entries_list.size() > 0) {
+        uint64_t min_entries = num_entries_list[0];
+        uint64_t max_entries = num_entries_list[0];
+        uint64_t sum_entries_for_avg = 0;
+
+        for (uint64_t entries : num_entries_list) {
+          result.total_num_entries += entries;
+          if (entries < min_entries) min_entries = entries;
+          if (entries > max_entries) max_entries = entries;
+          sum_entries_for_avg += entries;
+        }
+
+        result.max_entry_diff = max_entries - min_entries;
+        result.avg_entry_diff = static_cast<double>(sum_entries_for_avg) / num_entries_list.size();
+      }
+      guard_analysis_results[guard->guard_key.DebugString()] = result;
+    }
+  }
+  return guard_analysis_results;
+}
+// KAI 0121 ==================================================
 
 // A helper class so we can efficiently apply a whole sequence
 // of edits to a particular state without creating intermediate
@@ -2659,7 +2735,8 @@ Status VersionSet::WriteSnapshot(log::Writer* log) {
 	const std::vector<FileMetaData*>& files = current_->files_[level];
     for (size_t i = 0; i < files.size(); i++) {
       const FileMetaData* f = files[i];
-      edit.AddFile(level, f->number, f->file_size, f->smallest, f->largest);
+      //edit.AddFile(level, f->number, f->file_size, f->smallest, f->largest);
+      edit.AddFile(level, f->number, f->file_size, f->num_entries, f->smallest, f->largest); //KAI 0121
     }
 
     // Save sentinel files

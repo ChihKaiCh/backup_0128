@@ -31,6 +31,10 @@
 #include "util/testutil.h"
 #include "util/testharness.h"
 
+#include "util/tombstone_tracker.h"
+#include "util/env_placement.h" //KAI 0121
+
+
 #define MAX_TRACE_OPS 100000000
 #define MAX_VALUE_SIZE (1024 * 1024)
 #define sassert(X) {if (!(X)) std::cerr << "\n\n\n\n" << status.ToString() << "\n\n\n\n"; assert(X);}
@@ -773,6 +777,28 @@ class Benchmark {
 	printf("%d of %d values found in database. \n", found, total);
   }
 
+  //KAI
+  void CompactRangeFull(ThreadState* /*thread*/) {
+    ReadOptions ro;
+    std::string first, last;
+    Iterator* it = db_->NewIterator(ro);
+    it->SeekToFirst();
+    if (it->Valid()) first = it->key().ToString();
+    it->SeekToLast();
+    if (it->Valid())  last = it->key().ToString();
+    delete it;
+
+    if (!first.empty() && !last.empty()) {
+      // 將 end 設為 last 的「開區間上界」
+      std::string limit = last;
+      limit.push_back('\xFF');
+
+      Slice begin(first), end(limit);
+      db_->CompactRange(&begin, &end);
+    }
+  }
+  //KAI
+
   void ReliabilityStart(ThreadState* thread) {
 	printf("Starting to insert values in random order . . .\n");
 	char file_name[100];
@@ -859,6 +885,11 @@ class Benchmark {
         fresh_db = true;
         entries_per_batch_ = 1000;
         method = &Benchmark::WriteSeq;
+        //KAI
+      } else if (name == Slice("compactrange")) {
+        fresh_db = false;
+        method = &Benchmark::CompactRangeFull;
+        //KAI
       } else if (name == Slice("rel_start")) {
 //        fresh_db = true;
 //        entries_per_batch_ = 1000;
@@ -868,7 +899,7 @@ class Benchmark {
 //        entries_per_batch_ = 1000;
         method = &Benchmark::ReliabilityCheck;
       } else if (name == Slice("fillrandom")) {
-        fresh_db = true;
+        fresh_db = false;
         method = &Benchmark::WriteRandom;
       } else if (name == Slice("reopen")) {
         fresh_db = false;
@@ -1200,6 +1231,23 @@ class Benchmark {
     options.max_open_files = FLAGS_open_files;
     options.block_size = FLAGS_block_size;
     options.filter_policy = filter_policy_;
+
+    //KAI 0121 ========================================
+    // ---- IMR placement directories (MVP: WAL->bottom, SST->top) ----
+    std::string meta_dir = "/mnt/imr_top/dbmeta/mydb";
+    std::string top_dir = "/mnt/imr_top/dbfiles_top/mydb";
+    std::string bottom_dir = "/mnt/imr_bottom/dbfiles_bottom/mydb";
+
+    // Best-effort: create dirs if not exist
+    Env::Default()->CreateDir(meta_dir);
+    Env::Default()->CreateDir(top_dir);
+    Env::Default()->CreateDir(bottom_dir);
+
+    // Use PlacementEnv instead of default Env
+    options.env = new leveldb::PlacementEnv(leveldb::Env::Default(), meta_dir, top_dir, bottom_dir);
+    //KAI 0121 ========================================
+
+
     Status s = DB::Open(options, FLAGS_db, &db_);
     if (!s.ok()) {
       fprintf(stderr, "open error: %s\n", s.ToString().c_str());
@@ -1297,6 +1345,10 @@ class Benchmark {
     micros(after_g);
     print_timer_info("DoWrite() method :: Total time took to insert all entries", after_g, before_g);
     thread->stats.AddBytes(bytes);
+
+    // 在這裡加入 KAI2
+    printf("\n=== After Write Operations (Potential Compaction) ===\n");
+    GetTombstoneTracker()->PrintStatistics();
   }
 
   void ReadSequential(ThreadState* thread) {
@@ -1452,25 +1504,28 @@ class Benchmark {
   }
 
   void DoDelete(ThreadState* thread, bool seq) {
-    RandomGenerator gen;
-    WriteBatch batch;
-    Status s;
-    for (int i = 0; i < num_; i += entries_per_batch_) {
-      batch.Clear();
-      for (int j = 0; j < entries_per_batch_; j++) {
-        const int k = seq ? i+j + FLAGS_base_key : (thread->rand.Next() % FLAGS_num) + FLAGS_base_key;
-        char key[100];
-        snprintf(key, sizeof(key), "%016d", k);
-        batch.Delete(key);
-        thread->stats.FinishedSingleOp();
-      }
-      s = db_->Write(write_options_, &batch);
-      if (!s.ok()) {
-        fprintf(stderr, "del error: %s\n", s.ToString().c_str());
-        exit(1);
-      }
+  RandomGenerator gen;
+  WriteBatch batch;
+  Status s;
+  for (int i = 0; i < num_; i += entries_per_batch_) {
+    batch.Clear();
+    for (int j = 0; j < entries_per_batch_; j++) {
+      const int k = seq ? i+j + FLAGS_base_key : (thread->rand.Next() % FLAGS_num) + FLAGS_base_key;
+      char key[100];
+      snprintf(key, sizeof(key), "%016d", k);
+      batch.Delete(key);
+      thread->stats.FinishedSingleOp();
+    }
+    s = db_->Write(write_options_, &batch);
+    if (!s.ok()) {
+      fprintf(stderr, "del error: %s\n", s.ToString().c_str());
+      exit(1);
     }
   }
+  // 所有刪除完成後印出統計 KAI2
+  printf("\n=== After Delete Operations ===\n");
+  GetTombstoneTracker()->PrintStatistics();
+}
 
   void DeleteSeq(ThreadState* thread) {
     DoDelete(thread, true);

@@ -25,7 +25,8 @@ TEST(VersionEditTest, EncodeDecode) {
   VersionEdit edit;
   for (int i = 0; i < 4; i++) {
     TestEncodeDecode(edit);
-    edit.AddFile(3, kBig + 300 + i, kBig + 400 + i,
+    //edit.AddFile(3, kBig + 300 + i, kBig + 400 + i, //KAI DELETED
+    edit.AddFile(3, kBig + 300 + i, kBig + 400 + i, 1, //KAI 0121
                  InternalKey("foo", kBig + 500 + i, kTypeValue),
                  InternalKey("zoo", kBig + 600 + i, kTypeDeletion));
     edit.DeleteFile(4, kBig + 700 + i);

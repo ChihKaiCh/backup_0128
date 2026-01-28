@@ -1,0 +1,240 @@
+LevelDB:    version 1.17
+Date:       Thu Oct  9 11:34:38 2025
+CPU:        2 * 12th Gen Intel(R) Core(TM) i5-12400
+CPUCache:   18432 KB
+Keys:       16 bytes each
+Values:     1024 bytes each (512 bytes after compression)
+Entries:    1000000
+RawSize:    991.8 MB (estimated)
+FileSize:   503.5 MB (estimated)
+WARNING: Assertions are enabled; benchmarks unnecessarily slow
+------------------------------------------------
+----------------------Current DB state-----------------------
+--------------------- level 0 ---------------------
+ compaction_score_of_level: 0.500000
+ sentinel_compaction_score_of_level: 0.500000
+ total file size in this level: 70413
+ ------ Files ------
+ num_files: 1
+ 12:70413['0000000000000001' @ 24258 : 0 .. '0000000000004999' @ 29358 : 0]
+ ------ Sentinel files ------
+ num_sentinel_files: 1
+ 12:70413['0000000000000001' @ 24258 : 0 .. '0000000000004999' @ 29358 : 0]
+ ------ Guards ------
+ num_guards: 0
+ num_guard_files_in_level: 0
+ ------ Complete Guards ------
+ num_guards: 0
+ num_complete_guard_files_in_level: 0
+--------------------- level 1 ---------------------
+ compaction_score_of_level: 0.333333
+ sentinel_compaction_score_of_level: 0.333333
+ total file size in this level: 6723287
+ ------ Files ------
+ num_files: 1
+ 10:6723287['0000000000000000' @ 14751 : 1 .. '0000000000009999' @ 9359 : 1]
+ ------ Sentinel files ------
+ num_sentinel_files: 1
+ 10:6723287['0000000000000000' @ 14751 : 1 .. '0000000000009999' @ 9359 : 1]
+ ------ Guards ------
+ num_guards: 0
+ num_guard_files_in_level: 0
+ ------ Complete Guards ------
+ num_guards: 0
+ num_complete_guard_files_in_level: 0
+--------------------- level 2 ---------------------
+ compaction_score_of_level: 0.000000
+ sentinel_compaction_score_of_level: 0.000000
+ total file size in this level: 0
+ ------ Files ------
+ num_files: 0
+ ------ Sentinel files ------
+ num_sentinel_files: 0
+ ------ Guards ------
+ num_guards: 0
+ num_guard_files_in_level: 0
+ ------ Complete Guards ------
+ num_guards: 0
+ num_complete_guard_files_in_level: 0
+--------------------- level 3 ---------------------
+ compaction_score_of_level: 0.000000
+ sentinel_compaction_score_of_level: 0.000000
+ total file size in this level: 0
+ ------ Files ------
+ num_files: 0
+ ------ Sentinel files ------
+ num_sentinel_files: 0
+ ------ Guards ------
+ num_guards: 0
+ num_guard_files_in_level: 0
+ ------ Complete Guards ------
+ num_guards: 0
+ num_complete_guard_files_in_level: 0
+--------------------- level 4 ---------------------
+ compaction_score_of_level: 0.000000
+ sentinel_compaction_score_of_level: 0.000000
+ total file size in this level: 0
+ ------ Files ------
+ num_files: 0
+ ------ Sentinel files ------
+ num_sentinel_files: 0
+ ------ Guards ------
+ num_guards: 0
+ num_guard_files_in_level: 0
+ ------ Complete Guards ------
+ num_guards: 0
+ num_complete_guard_files_in_level: 0
+--------------------- level 5 ---------------------
+ compaction_score_of_level: 0.000000
+ sentinel_compaction_score_of_level: 0.000000
+ total file size in this level: 0
+ ------ Files ------
+ num_files: 0
+ ------ Sentinel files ------
+ num_sentinel_files: 0
+ ------ Guards ------
+ num_guards: 0
+ num_guard_files_in_level: 0
+ ------ Complete Guards ------
+ num_guards: 0
+ num_complete_guard_files_in_level: 0
+--------------------- level 6 ---------------------
+ compaction_score_of_level: 0.000000
+ sentinel_compaction_score_of_level: 0.000000
+ total file size in this level: 0
+ ------ Files ------
+ num_files: 0
+ ------ Sentinel files ------
+ num_sentinel_files: 0
+ ------ Guards ------
+ num_guards: 0
+ num_guard_files_in_level: 0
+ ------ Complete Guards ------
+ num_guards: 0
+ num_complete_guard_files_in_level: 0
+
+-------------------------------------------------------------
+Waiting for all levels to become fully compacted . . ----------------------Current DB state-----------------------
+--------------------- level 0 ---------------------
+ compaction_score_of_level: 0.500000
+ sentinel_compaction_score_of_level: 0.500000
+ total file size in this level: 70413
+ ------ Files ------
+ num_files: 1
+ 12:70413['0000000000000001' @ 24258 : 0 .. '0000000000004999' @ 29358 : 0]
+ ------ Sentinel files ------
+ num_sentinel_files: 1
+ 12:70413['0000000000000001' @ 24258 : 0 .. '0000000000004999' @ 29358 : 0]
+ ------ Guards ------
+ num_guards: 0
+ num_guard_files_in_level: 0
+ ------ Complete Guards ------
+ num_guards: 0
+ num_complete_guard_files_in_level: 0
+--------------------- level 1 ---------------------
+ compaction_score_of_level: 0.333333
+ sentinel_compaction_score_of_level: 0.333333
+ total file size in this level: 6723287
+ ------ Files ------
+ num_files: 1
+ 10:6723287['0000000000000000' @ 14751 : 1 .. '0000000000009999' @ 9359 : 1]
+ ------ Sentinel files ------
+ num_sentinel_files: 1
+ 10:6723287['0000000000000000' @ 14751 : 1 .. '0000000000009999' @ 9359 : 1]
+ ------ Guards ------
+ num_guards: 0
+ num_guard_files_in_level: 0
+ ------ Complete Guards ------
+ num_guards: 0
+ num_complete_guard_files_in_level: 0
+--------------------- level 2 ---------------------
+ compaction_score_of_level: 0.000000
+ sentinel_compaction_score_of_level: 0.000000
+ total file size in this level: 0
+ ------ Files ------
+ num_files: 0
+ ------ Sentinel files ------
+ num_sentinel_files: 0
+ ------ Guards ------
+ num_guards: 0
+ num_guard_files_in_level: 0
+ ------ Complete Guards ------
+ num_guards: 0
+ num_complete_guard_files_in_level: 0
+--------------------- level 3 ---------------------
+ compaction_score_of_level: 0.000000
+ sentinel_compaction_score_of_level: 0.000000
+ total file size in this level: 0
+ ------ Files ------
+ num_files: 0
+ ------ Sentinel files ------
+ num_sentinel_files: 0
+ ------ Guards ------
+ num_guards: 0
+ num_guard_files_in_level: 0
+ ------ Complete Guards ------
+ num_guards: 0
+ num_complete_guard_files_in_level: 0
+--------------------- level 4 ---------------------
+ compaction_score_of_level: 0.000000
+ sentinel_compaction_score_of_level: 0.000000
+ total file size in this level: 0
+ ------ Files ------
+ num_files: 0
+ ------ Sentinel files ------
+ num_sentinel_files: 0
+ ------ Guards ------
+ num_guards: 0
+ num_guard_files_in_level: 0
+ ------ Complete Guards ------
+ num_guards: 0
+ num_complete_guard_files_in_level: 0
+--------------------- level 5 ---------------------
+ compaction_score_of_level: 0.000000
+ sentinel_compaction_score_of_level: 0.000000
+ total file size in this level: 0
+ ------ Files ------
+ num_files: 0
+ ------ Sentinel files ------
+ num_sentinel_files: 0
+ ------ Guards ------
+ num_guards: 0
+ num_guard_files_in_level: 0
+ ------ Complete Guards ------
+ num_guards: 0
+ num_complete_guard_files_in_level: 0
+--------------------- level 6 ---------------------
+ compaction_score_of_level: 0.000000
+ sentinel_compaction_score_of_level: 0.000000
+ total file size in this level: 0
+ ------ Files ------
+ num_files: 0
+ ------ Sentinel files ------
+ num_sentinel_files: 0
+ ------ Guards ------
+ num_guards: 0
+ num_guard_files_in_level: 0
+ ------ Complete Guards ------
+ num_guards: 0
+ num_complete_guard_files_in_level: 0
+
+-------------------------------------------------------------
+compactalllevels :    4427.000 micros/op;
+-------------------------- Timer information ----------------------
+
+-------------------------------------------------------------------
+-------------------------- Individual static timer information 0 --------------------
+
+-------------------------------------------------------------------
+-------------------------- Individual static timer information 1 --------------------
+
+-------------------------------------------------------------------
+-------------------------- Individual static timer information 2 --------------------
+
+-------------------------------------------------------------------
+-------------------------- Individual static timer information 3 --------------------
+
+-------------------------------------------------------------------
+-------------------------- Cumulative static timer information --------------------
+
+-------------------------------------------------------------------

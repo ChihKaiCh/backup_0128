@@ -148,6 +148,8 @@ libpebblesdb_la_SOURCES += util/comparator.cc
 libpebblesdb_la_SOURCES += util/crc32c.cc
 libpebblesdb_la_SOURCES += util/env.cc
 libpebblesdb_la_SOURCES += util/env_posix.cc
+## KAI 0121
+libpebblesdb_la_SOURCES += util/env_placement.cc 
 libpebblesdb_la_SOURCES += util/filter_policy.cc
 libpebblesdb_la_SOURCES += util/hash.cc
 libpebblesdb_la_SOURCES += util/histogram.cc
@@ -155,6 +157,7 @@ libpebblesdb_la_SOURCES += util/logging.cc
 libpebblesdb_la_SOURCES += util/options.cc
 libpebblesdb_la_SOURCES += util/status.cc
 libpebblesdb_la_SOURCES += port/port_posix.cc
+libpebblesdb_la_SOURCES += util/tombstone_tracker.cc
 libpebblesdb_la_LIBADD = $(SNAPPY_LIBS) -lpthread -lsnappy
 libpebblesdb_la_LDFLAGS = -lpthread -lsnappy $(AM_LDFLAGS) $(LDFLAGS)
 

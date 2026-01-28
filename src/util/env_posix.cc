@@ -688,6 +688,18 @@ class PosixEnv : public Env {
     return s;
   }
 
+  //KAI 0121
+  virtual Status GetFileModificationTime(const std::string& fname, int64_t* file_mtime) {
+    *file_mtime = 0;
+    struct stat sbuf;
+    if (stat(fname.c_str(), &sbuf) != 0) {
+      *file_mtime = 0;
+      return IOError(fname, errno);
+    }
+    *file_mtime = sbuf.st_mtime;
+    return Status::OK();
+  }
+
   virtual Status RenameFile(const std::string& src, const std::string& target) {
     Status result;
     if (rename(src.c_str(), target.c_str()) != 0) {

@@ -1,0 +1,12 @@
+# Demo Makefile for tombstone test
+CXX = g++
+CXXFLAGS = -std=c++11 -O2 -I. -I./include -I./port -I./util -I./db -I./table -DLEVELDB_PLATFORM_POSIX -DHAVE_ENDIAN_H
+LDFLAGS = -lpthread
+
+demo: tombstone_demo.cc db/dbformat.h
+	$(CXX) $(CXXFLAGS) -o tombstone_demo tombstone_demo.cc $(LDFLAGS)
+
+clean:
+	rm -f tombstone_demo
+
+.PHONY: clean

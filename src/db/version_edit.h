@@ -21,6 +21,7 @@ struct FileMetaData {
   int allowed_seeks;          // Seeks allowed until compaction
   uint64_t number;
   uint64_t file_size;         // File size in bytes
+  uint64_t num_entries;         // Number of key-value entries in the file   //KAI 0121
   InternalKey smallest;       // Smallest internal key served by table
   InternalKey largest;        // Largest internal key served by table
   GuardMetaData* guard;       // The guard that the file belongs to.
@@ -99,6 +100,7 @@ class VersionEdit {
   // REQUIRES: "smallest" and "largest" are smallest and largest keys in file
   void AddFile(int level, uint64_t file,
                uint64_t file_size,
+               uint64_t num_entries, //KAI 0121
                const InternalKey& smallest,
                const InternalKey& largest) {
     FileMetaData f;

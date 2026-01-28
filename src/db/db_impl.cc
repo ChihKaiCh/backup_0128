@@ -40,6 +40,10 @@
 
 #include <iostream>
 
+#include "util/tombstone_tracker.h"
+#include "util/env_placement.h" //KAI 0121
+
+
 #ifdef TIMER_LOG
 	#define start_timer(s) timer->StartTimer(s)
 	#define record_timer(s) timer->Record(s)
@@ -57,6 +61,56 @@
 #endif
 
 namespace leveldb {
+
+//KAI 0121
+// ===== Placement helpers =====
+static int FindCurrentLargestLevel(leveldb::VersionSet* versions) {
+  leveldb::Version* v = versions->current();
+  v->Ref();
+  int largest = 0;
+  for (int level = leveldb::config::kNumLevels - 1; level >= 0; --level) {
+    if (v->NumFiles(level) > 0) { largest = level; break; }
+  }
+  v->Unref();
+  return largest;
+}
+
+
+// add right after FindCurrentLargestLevel(...)
+
+static inline leveldb::PlacementEnv* AsPlacementEnv(leveldb::Env* env) {
+  return dynamic_cast<leveldb::PlacementEnv*>(env);
+}
+
+static inline void PlacementPrepare(leveldb::Env* env, leveldb::VersionSet* versions) {
+  leveldb::PlacementEnv* penv = AsPlacementEnv(env);
+  if (!penv) return;
+
+  // 這裡先用「manifest 已知最大 level」即可，做法如下：
+  // 你不要去讀 Version::files_（private）
+  // 直接用 VersionSet/Version 公開接口（等下 B 會講要加哪個接口）
+  int largest = versions->current()->GetCurrentLargestLevel();  // 你要新增這個 public method
+  penv->SetCurrentLargestLevel(largest);
+}
+
+static inline void PlacementForceLargestAtLeast(leveldb::Env* env, int level) {
+  leveldb::PlacementEnv* penv = AsPlacementEnv(env);
+  if (!penv) return;
+  // 直接把 largest 設到至少 level，避免落後
+  // 你 PlacementEnv 目前只有 SetCurrentLargestLevel(int)
+  // 所以：讀不到舊值就直接設成 level（保守）
+  penv->SetCurrentLargestLevel(level);
+}
+
+
+static inline void PlacementHint(leveldb::Env* env, uint64_t file_number, int level) {
+  leveldb::PlacementEnv* penv = AsPlacementEnv(env);
+  if (!penv) return;
+  penv->HintSstLevel(file_number, level);
+}
+
+
+//KAI 0121
 
 const unsigned kStraightReads = 10;
 
@@ -122,9 +176,11 @@ struct DBImpl::CompactionState {
 
   // Files produced by compaction
   struct Output {
-    Output() : number(), file_size(), smallest(), largest() {}
+    //Output() : number(), file_size(), smallest(), largest() {} //KAI 0121 DELETED
+    Output() : number(), file_size(), num_entries(0), smallest(), largest() {} //KAI 0121
     uint64_t number;
     uint64_t file_size;
+    uint64_t num_entries; //KAI 0121
     InternalKey smallest, largest;
   };
   std::vector<Output> outputs;
@@ -675,6 +731,14 @@ Status DBImpl::WriteLevel0TableGuards(MemTable* mem, VersionEdit* edit,
 	  reserved_file_numbers[i] = versions_->NewFileNumber();
 	  pending_outputs_.insert(reserved_file_numbers[i]);
   }
+
+  // ===== KAI 0121: prepare + hint BEFORE unlock/build =====
+  PlacementPrepare(env_, versions_);              // 計算 current largest level，存進 PlacementEnv
+  for (int i = 0; i <= num_level0_guards; i++) {
+    PlacementHint(env_, reserved_file_numbers[i], 0);  // 這批將會生成 L0 SST
+  }
+  // ===== END ADD =====
+
   Status s;
   {
     mutex_.Unlock();
@@ -705,7 +769,8 @@ Status DBImpl::WriteLevel0TableGuards(MemTable* mem, VersionEdit* edit,
 			const Slice min_user_key = meta.smallest.user_key();
 			const Slice max_user_key = meta.largest.user_key();
 			// Note: We are always putting the new files to level 0
-			edit->AddFile(level, meta.number, meta.file_size,
+			//edit->AddFile(level, meta.number, meta.file_size,  //KAI 0121 DELETED
+      edit->AddFile(level, meta.number, meta.file_size, meta.num_entries, //KAI 0121
 						  meta.smallest, meta.largest);
 			numbers.push_back(meta.number);
 			total_file_size += meta.file_size;
@@ -850,6 +915,9 @@ void DBImpl::TEST_CompactOnce() {
 }
 
 void DBImpl::TEST_CompactAllLevels() {
+   printf("\n========== BEFORE COMPACT ALL LEVELS ==========\n");
+  GetTombstoneTracker()->PrintStatistics();
+  printf("===============================================\n\n");
 	while (!versions_->IsAllLevelsCompacted()) {
 		bool force_compact;
 		int level = versions_->PickCompactionLevel(levels_locked_, false, &force_compact);
@@ -859,6 +927,9 @@ void DBImpl::TEST_CompactAllLevels() {
 		printf("Sleeping for 5 seconds . . .");
 		env_->SleepForMicroseconds(5000000);
 	}
+   printf("\n========== AFTER COMPACT ALL LEVELS ==========\n");
+  GetTombstoneTracker()->PrintStatistics();
+  printf("===============================================\n\n");
 }
 
 void DBImpl::TEST_CompactRange(unsigned level, const Slice* begin,const Slice* end) {
@@ -1162,8 +1233,16 @@ Status DBImpl::OpenCompactionOutputFile(CompactionState* compact) {
   }
 
   // Make the output file
-  std::string fname = TableFileName(dbname_, file_number);
-  Status s = env_->NewWritableFile(fname, &compact->outfile);
+  //KAI 0121 ADDED===================
+  int output_level = compact->compaction->level() + 1;
+  PlacementPrepare(env_, versions_);
+  PlacementForceLargestAtLeast(env_, output_level);   // 你要新增這個 function
+  PlacementHint(env_, file_number, output_level);
+  //KAI END==================
+
+  std::string fname = TableFileName(dbname_, file_number); 
+  Status s = env_->NewWritableFile(fname, &compact->outfile); 
+
   if (s.ok()) {
     compact->builder = new TableBuilder(options_, compact->outfile);
   }
@@ -1184,6 +1263,7 @@ Status DBImpl::FinishCompactionOutputFile(CompactionState* compact,
   // Check for iterator errors
   Status s = input->status();
   const uint64_t current_entries = compact->builder->NumEntries();
+  compact->current_output()->num_entries = current_entries; //KAI 0121
   if (s.ok()) {
     s = compact->builder->Finish();
   } else {
@@ -1255,7 +1335,8 @@ Status DBImpl::InstallCompactionResults(CompactionState* compact, const int leve
     const CompactionState::Output& out = compact->outputs[i];
     compact->compaction->edit()->AddFile(
         level_to_add_new_files,
-        out.number, out.file_size, out.smallest, out.largest);
+        //out.number, out.file_size, out.smallest, out.largest); //KAI 0121 DELETED
+        out.number, out.file_size, out.num_entries, out.smallest, out.largest); //KAI 0121
   }
   return versions_->LogAndApply(compact->compaction->edit(), &mutex_, &bg_log_cv_, &bg_log_occupied_, file_numbers, file_level_filters, 0);
 }
@@ -1371,11 +1452,27 @@ Status DBImpl::DoCompactionWorkGuards(CompactionState* compact,
         //     few iterations of this loop (by rule (A) above).
         // Therefore this deletion marker is obsolete and can be dropped.
         drop = true;
+
+        // 
+        // 每 1000 個印一次,加上 debug  KAI2
+        static int drop_count = 0;
+        drop_count++;
+        if (drop_count % 1000 == 0) {
+          printf("[DEBUG] Dropped %d tombstones so far\n", drop_count);
+        }
+
+         // 記錄 tombstone 被清除（新增) KAI2
+        // 改：直接傳遞原始資料和長度
+        uint64_t now = env_->NowMicros();
+        GetTombstoneTracker()->RecordDelete(
+            ikey.user_key.data(), 
+            ikey.user_key.size(), 
+            now);
       }
 
       // If we're going to drop this key, and there was no previous version of
       // this key, and it was written at or after the garbage cutoff, we keep
-      // it.
+      // it
       if (drop &&
           last_sequence_for_key == kMaxSequenceNumber  &&
           ikey.sequence >= manual_garbage_cutoff_) {
@@ -2498,6 +2595,23 @@ Status DB::Open(const Options& options, const std::string& dbname,
   impl->allow_background_activity_ = true;
   impl->bg_compaction_cv_.SignalAll();
   impl->bg_memtable_cv_.SignalAll();
+
+  // 新增程式碼: 呼叫 GetGuardSSTableTimeDifferences 並印出結果  KAI 0121
+        std::map<std::string, leveldb::GuardAnalysisResult> guard_analysis_results =
+            impl->versions_->GetGuardSSTableTimeDifferences(dbname);
+
+        fprintf(stderr, "Guard SSTable Analysis Results for DB: %s\n", dbname.c_str());
+        for (const auto& pair : guard_analysis_results) {
+            fprintf(stderr, "  Guard Key: %s\n", pair.first.c_str());
+            fprintf(stderr, "    Max Time Difference: %.6f seconds\n", pair.second.max_time_diff);
+            fprintf(stderr, "    Average Time Difference: %.6f seconds\n", pair.second.avg_time_diff);
+            fprintf(stderr, "    Total Key-Value Entries: %llu\n", (unsigned long long)pair.second.total_num_entries);
+            fprintf(stderr, "    Max Key-Value Entry Difference: %llu\n", (unsigned long long)pair.second.max_entry_diff);
+            fprintf(stderr, "    Average Key-Value Entry Count: %.2f\n", pair.second.avg_entry_diff);
+        }
+        fprintf(stderr, "End of Guard SSTable Analysis Results\n");
+ //KAI 0121 =====================================
+  
   impl->mutex_.Unlock();
 
   if (s.ok()) {

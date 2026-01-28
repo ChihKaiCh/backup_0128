@@ -112,6 +112,10 @@ public:
     virtual Status
     GetFileSize(const std::string &fname, uint64_t *file_size) = 0;
 
+    //KAI 0121
+    // Obtains the file's last modification time.
+    virtual Status GetFileModificationTime(const std::string& fname, int64_t* file_mtime) = 0;
+
     // Rename file src to target.
     virtual Status
     RenameFile(const std::string &src,
@@ -479,6 +483,13 @@ public:
     GetFileSize(const std::string &f, uint64_t *s)
     {
         return target_->GetFileSize(f, s);
+    }
+
+    //KAI 0121
+    Status
+    GetFileModificationTime(const std::string& fname, int64_t* file_mtime)
+    {
+        return target_->GetFileModificationTime(fname, file_mtime);
     }
 
 

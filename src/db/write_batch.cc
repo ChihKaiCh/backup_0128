@@ -28,6 +28,9 @@
 #include "db/version_edit.h"
 #include "db/version_set.h"
 
+#include "util/tombstone_tracker.h"
+#include "pebblesdb/env.h"
+
 namespace leveldb {
 
 // WriteBatch header has an 8-byte sequence number followed by a 4-byte count.
@@ -134,9 +137,14 @@ void WriteBatch::Delete(const Slice& key) {
   WriteBatchInternal::SetCount(this, WriteBatchInternal::Count(this) + 1);
   rep_.push_back(static_cast<char>(kTypeDeletion));
   PutLengthPrefixedSlice(&rep_, key);
+
+  // 記錄 tombstone 創建
+  uint64_t now = Env::Default()->NowMicros();
+  GetTombstoneTracker()->RecordCreate(key.data(), key.size(), now);
 }
 
 /* 
+
 vijayc: Changing memtable inserter so that it inserts guards into a
 version in addition to adding keys to the memtable.
 */

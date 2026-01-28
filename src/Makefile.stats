@@ -1,0 +1,35 @@
+CXX = g++
+CXXFLAGS = -std=c++11 -O2 -I. -I./include -I./port -I./util -I./db -I./table -I./helpers/memenv -DLEVELDB_PLATFORM_POSIX -DHAVE_ENDIAN_H
+LDFLAGS = -lpthread
+
+# 最小集合：把 DB 打開所需的核心檔 + 我們的工具一起編譯
+CORE_SRCS = \
+  db/db_impl.cc db/builder.cc db/c.cc db/dbformat.cc db/filename.cc \
+  db/log_reader.cc db/log_writer.cc db/memtable.cc db/repair.cc \
+  db/table_cache.cc db/version_edit.cc db/version_set.cc db/write_batch.cc \
+  db/replay_iterator.cc \
+  table/block.cc table/block_builder.cc table/filter_block.cc table/format.cc \
+  table/iterator.cc table/merger.cc table/table.cc table/table_builder.cc \
+  table/two_level_iterator.cc \
+  util/arena.cc util/bloom.cc util/cache.cc util/coding.cc util/comparator.cc \
+  util/crc32c.cc util/env.cc util/env_posix.cc util/filter_policy.cc \
+  util/hash.cc util/histogram.cc util/logging.cc util/options.cc util/status.cc \
+  port/port_posix.cc
+
+CORE_OBJS = $(CORE_SRCS:.cc=.o)
+
+TOOL = print_tombstone_stats
+TOOL_SRC = print_tombstone_stats.cc
+
+all: $(TOOL)
+
+$(TOOL): $(CORE_OBJS) $(TOOL_SRC)
+	$(CXX) $(CXXFLAGS) -o $(TOOL) $(CORE_OBJS) $(TOOL_SRC) $(LDFLAGS)
+
+%.o: %.cc
+	$(CXX) $(CXXFLAGS) -c $< -o $@
+
+clean:
+	rm -f $(TOOL) $(CORE_OBJS)
+
+.PHONY: all clean

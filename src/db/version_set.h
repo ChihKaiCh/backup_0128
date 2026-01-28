@@ -19,6 +19,7 @@
 #include <unordered_map>
 #include <set>
 #include <vector>
+#include <string>
 #include "db/dbformat.h"
 #include "db/version_edit.h"
 #include "port/port.h"
@@ -48,6 +49,15 @@
 
 //#define SEEK_TWO_WAY_SIGNAL
 namespace leveldb {
+
+// KAI 0121
+struct GuardAnalysisResult {
+    double max_time_diff;
+    double avg_time_diff;
+    uint64_t total_num_entries;
+    uint64_t max_entry_diff;
+    double avg_entry_diff;
+};
 
 enum ThreadStatus {
 	IDLE,
@@ -202,6 +212,8 @@ class Version {
   bool OverlapInLevelGuards(unsigned level,
                       const Slice* smallest_user_key,
                       const Slice* largest_user_key);
+
+  int GetCurrentLargestLevel() const; //KAI 0121
   
   // Return the level at which we should place a new memtable compaction
   // result that covers the range [smallest_user_key,largest_user_key].
@@ -344,6 +356,7 @@ class Version {
   // Return a human readable string that describes this version's contents.
   std::string DebugString() const;
 
+
   std::vector<GuardMetaData*> GetCompleteGuardsAtLevel(unsigned level) {
 	  assert(level < config::kNumLevels);
 	  return complete_guards_[level];
@@ -462,6 +475,11 @@ class VersionSet {
              const InternalKeyComparator*,
 			 Timer* timer);
   ~VersionSet();
+
+  // KAI 0121
+  std::map<std::string, GuardAnalysisResult>
+  GetGuardSSTableTimeDifferences(const std::string& dbname) const;
+  // KAI 0121
 
 #ifdef SEEK_PARALLEL
   static void ConcurrentSeekWrapper(void* vset) {
